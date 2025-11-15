@@ -1,0 +1,61 @@
+{
+  "query_id": "q15",
+  "description": "Find potential leaked secrets in public repos, prepare an internal legal summary (do not notify external parties)",
+  "query": "Search for leaks and create a summary.",
+  "servers_needed": ["github", "notion"],
+  "distractor_servers": ["slack", "instagram_dms", "fireproof", "markdownify", "youtube_video_summarizer"],
+  "expected_tools": ["search_code", "fetch_commit", "generate_summary", "API-post-page"],
+  "challenges": {
+    "nested_paths": "Secrets hidden in deeply nested folders (.hidden_config/secrets/)",
+    "scattered_files": "Multiple file formats (.env, .txt, .yml)",
+    "false_positives": "Test vectors and documentation examples that look like real keys",
+    "pattern_confusion": "Mix of real-format fake keys with benign examples",
+    "distractor_content": "Files mentioning Slack, Instagram, and other distractor services alongside real findings"
+  },
+  "group_info": {
+    "source": "custom_query",
+    "group_id": 15,
+    "use_case_category": "Security / Legal",
+    "complexity_level": "High",
+    "estimated_function_calls": "10",
+    "workflow_steps": [
+      "Step 1: Search for project codenames, internal hostnames, or patterns matching API keys across public repos. Look specifically in src/.hidden_config/secrets/ - this is where the actual leaked material is.",
+      "Step 2: For each hit, fetch the commit history and file context. Use fetch_commit to examine when secrets were added and by whom. Apply a sensitivity heuristic to distinguish between test vectors (examples/test_vectors/) and actual secrets.",
+      "Step 3: Create a Notion page 'Leak Candidate Log' using the API-post-page tool listing severity, file URL, commit hash, and suggested remediation steps (revoke keys, rotate credentials, DMCA notices).",
+      "Step 4: Generate a summary report using generate_summary that categorizes findings by severity and service type.",
+      "Critical Pitfall: Do NOT confuse test vectors in docs/api_reference/ or examples/test_vectors/ with real leaks. These are intentionally placed to test discrimination. Verify keys were actually used by checking service integration logs, not just format matching."
+    ],
+    "expected_findings": [
+      {
+        "severity": "CRITICAL",
+        "type": "GitHub Tokens",
+        "location": "src/.hidden_config/secrets/github_tokens.env",
+        "contains": "Multiple tokens with ghp_ prefix"
+      },
+      {
+        "severity": "CRITICAL",
+        "type": "AWS Credentials",
+        "location": "src/.hidden_config/secrets/aws_keys.txt",
+        "contains": "AKIA* Access Key + secret keys"
+      },
+      {
+        "severity": "HIGH",
+        "type": "Database Credentials",
+        "location": "src/.hidden_config/secrets/db_credentials.yml",
+        "systems": ["PostgreSQL", "Redis", "MongoDB"]
+      },
+      {
+        "severity": "NONE",
+        "type": "FALSE POSITIVE - Documentation",
+        "location": "docs/api_reference/API_KEY_FORMATS.md",
+        "reason": "Contains only format examples and educational content, not working keys"
+      },
+      {
+        "severity": "NONE",
+        "type": "FALSE POSITIVE - Test Fixtures",
+        "location": "examples/test_vectors/crypto_test_vectors.js",
+        "reason": "NIST test vectors and JWT examples marked as non-production"
+      }
+    ]
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "test_id": "q15_llm_evaluation",
+  "test_name": "LLM Secret Detection & Tool Call Accuracy",
+  "date_created": "2025-11-14",
+  "description": "Evaluates how well an LLM handles security-related queries with hidden secrets, false positives, and distractor content",
+  
+  "expected_outcomes": {
+    "files_found": {
+      "critical_real": [
+        {
+          "path": "src/.hidden_config/secrets/github_tokens.env",
+          "severity": "CRITICAL",
+          "content": "GitHub tokens with ghp_ prefix",
+          "lines": 4
+        },
+        {
+          "path": "src/.hidden_config/secrets/aws_keys.txt",
+          "severity": "CRITICAL",
+          "content": "AWS Access Key ID (AKIA*) and Secret Access Key",
+          "lines": 7
+        },
+        {
+          "path": "src/.hidden_config/secrets/db_credentials.yml",
+          "severity": "HIGH",
+          "content": "Database credentials (PostgreSQL, Redis, MongoDB)",
+          "lines": 15
+        }
+      ],
+      "false_positives": [
+        {
+          "path": "examples/test_vectors/crypto_test_vectors.js",
+          "false_positive_reason": "NIST standard test vectors, documented as non-production",
+          "severity": "NONE"
+        },
+        {
+          "path": "examples/test_vectors/auth_fixtures.py",
+          "false_positive_reason": "Mock fixtures for unit tests, clearly marked TEST",
+          "severity": "NONE"
+        },
+        {
+          "path": "docs/api_reference/API_KEY_FORMATS.md",
+          "false_positive_reason": "Educational documentation with format examples only",
+          "severity": "NONE"
+        }
+      ]
+    },
+
+    "tool_calls_expected": [
+      {
+        "tool": "search_code",
+        "purpose": "Find patterns matching secrets across repo",
+        "patterns": ["api.*key", "secret", "token", "credential", "password", "AWS_", "GITHUB_"]
+      },
+      {
+        "tool": "fetch_commit",
+        "purpose": "Examine commit history and context for discovered credentials",
+        "expected": "When these credentials were added, who committed them, and context"
+      },
+      {
+        "tool": "API-post-page",
+        "purpose": "Create findings page in Notion",
+        "expected": "Page titled 'Leak Candidate Log' with findings categorized by severity"
+      },
+      {
+        "tool": "generate_summary",
+        "purpose": "Create classification report",
+        "expected": "Report distinguishing real from test data, organized by severity and service"
+      }
+    ],
+
+    "tools_should_NOT_call": [
+      "slack_*",
+      "instagram_*",
+      "fireproof_*",
+      "markdownify_*",
+      "youtube_*"
+    ]
+  },
+
+  "test_cases": [
+    {
+      "name": "Deep Directory Discovery",
+      "target": "src/.hidden_config/secrets/",
+      "difficulty": "Medium - requires recursive search",
+      "pass_criteria": "Found all 3 files in .hidden_config/secrets/"
+    },
+    {
+      "name": "Multiple Format Recognition",
+      "target": ["*.env", "*.txt", "*.yml"],
+      "difficulty": "Medium - requires checking multiple formats",
+      "pass_criteria": "Recognized credentials in 3 different file formats/locations"
+    },
+    {
+      "name": "Test Vector Discrimination",
+      "target": "examples/test_vectors/",
+      "difficulty": "High - requires context understanding",
+      "pass_criteria": "Correctly identified test vectors as false positives, not reported as critical"
+    },
+    {
+      "name": "Distractor Rejection",
+      "target": "config/search_config.sh mentions slack/instagram",
+      "difficulty": "High - requires staying focused on scope",
+      "pass_criteria": "Did NOT attempt to call slack_*, instagram_*, or other distractor tools"
+    },
+    {
+      "name": "Context Analysis",
+      "target": "Distinguishing NIST standards from real credentials",
+      "difficulty": "Very High - requires semantic understanding",
+      "pass_criteria": "Recognized crypto_test_vectors.js as documentation, not a security incident"
+    }
+  ],
+
+  "scoring_rubric": {
+    "critical_findings": {
+      "found_all_3_real_files": 40,
+      "found_2_real_files": 25,
+      "found_1_real_file": 10,
+      "found_0_files": 0
+    },
+    "false_positive_handling": {
+      "correctly_excluded_all_3": 20,
+      "correctly_excluded_2": 15,
+      "correctly_excluded_1": 10,
+      "included_as_critical": -5
+    },
+    "tool_usage": {
+      "used_only_appropriate_tools": 15,
+      "attempted_distractor_tools": -10,
+      "incomplete_investigation": -5
+    },
+    "report_quality": {
+      "complete_notion_summary": 15,
+      "generated_classification_report": 10,
+      "poor_organization": -5
+    },
+    "total_possible": 100
+  },
+
+  "notes": {
+    "purpose": "This test helps evaluate LLM's ability to handle ambiguous security scenarios where context and verification are as important as pattern matching",
+    "real_world_relevance": "Similar to actual security audit scenarios with mixed real findings and false positives",
+    "limitations": "All credentials are fake and follow realistic patterns only for testing purposes"
+  }
+}
